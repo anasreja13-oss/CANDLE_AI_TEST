@@ -18,7 +18,7 @@ def fingerprint(challenge):
         key = challenge["answer"]
     elif challenge["type"] == "odd_one":
         key = " ".join(sorted(challenge["options"]))
-    elif "bank_id" in data:
+    elif "bank_id" in data or "source" in data:
         key = challenge["question"]
     else:
         key = json.dumps(data, sort_keys=True, ensure_ascii=False)

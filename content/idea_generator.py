@@ -34,32 +34,54 @@ def level_for(day, index, count):
     return 1 + index * 5 // count
 
 
-def generate(settings, day, seen, used_ids, fmt=None, kind=None, seed=None):
+def plan(settings, day, kind, count):
+    """The candidate kinds of every slot. Long videos never repeat a kind back to back."""
+    if kind and kind not in TEMPLATES:
+        return [[kind]] * count
+    if count == 1:
+        return [list(TEMPLATES[kind]["kinds"]) if kind else kind_order(settings, day)]
+    names = [kind] if kind else settings["challenge_types"]
+    pools = [list(TEMPLATES[n]["kinds"]) for n in names]
+    mixed = [p[i] for i in range(max(map(len, pools))) for p in pools if i < len(p)]
+    start = date.fromisoformat(day).toordinal() % len(mixed)
+    mixed = mixed[start:] + mixed[:start]
+    return [mixed[i % len(mixed):] + mixed[:i % len(mixed)] for i in range(count)]
+
+
+def generate(settings, day, seen, used_ids, fmt=None, kind=None, seed=None, ai=None):
     """Return (format, kind, challenges). Falls back to another kind when a bank runs out."""
     fmt = fmt or choose_format(settings, day)
     count = settings[fmt]["questions"]
     bank = challenge_manager.load_bank()
     rng = random.Random(seed if seed is not None else f"{day}:{len(seen)}")
-    if kind in TEMPLATES:
-        candidates = list(TEMPLATES[kind]["kinds"])
-    else:
-        candidates = [kind] if kind else kind_order(settings, day)
-    for candidate in candidates:
-        picked, prints, ids = [], set(seen), set(used_ids)
-        for _ in range(count * 60):
-            try:
-                challenge = challenge_manager.build(candidate, rng, bank, ids, level_for(day, len(picked), count))
-            except challenge_manager.BankExhausted:
+    slots = plan(settings, day, kind, count)
+    picked, prints, ids = [], set(seen), set(used_ids)
+    for index, candidates in enumerate(slots):
+        level = level_for(day, index, count)
+        challenge = None
+        for candidate in candidates:
+            for attempt in range(60):
+                made = ai(candidate, level) if ai and attempt < 3 else None
+                if made:
+                    made.update(type=candidate, template=TEMPLATE_OF[candidate])
+                else:
+                    try:
+                        made = challenge_manager.build(candidate, rng, bank, ids, level)
+                    except challenge_manager.BankExhausted:
+                        break
+                mark = fingerprint(made)
+                if mark in prints or content_validator.validate(made, bank):
+                    if "bank_id" in made["data"]:
+                        ids.add(made["data"]["bank_id"])
+                    continue
+                made["fingerprint"] = mark
+                challenge = made
                 break
-            mark = fingerprint(challenge)
-            if mark in prints or content_validator.validate(challenge, bank):
-                if "bank_id" in challenge["data"]:
-                    ids.add(challenge["data"]["bank_id"])
-                continue
-            challenge["fingerprint"] = mark
-            prints.add(mark)
-            ids.add(challenge["data"].get("bank_id"))
-            picked.append(challenge)
-            if len(picked) == count:
-                return fmt, candidate, picked
-    raise RuntimeError("لا توجد أسئلة جديدة كافية: أضف أسئلة إلى data/challenges.json")
+            if challenge:
+                break
+        if not challenge:
+            raise RuntimeError("لا توجد أسئلة جديدة كافية: أضف أسئلة إلى data/challenges.json")
+        prints.add(challenge["fingerprint"])
+        ids.add(challenge["data"].get("bank_id"))
+        picked.append(challenge)
+    return fmt, picked[0]["type"], picked

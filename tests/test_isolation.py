@@ -14,5 +14,6 @@ def test_test_edition_has_no_publishing_route():
     if (config.ROOT / "youtube").exists():
         return  # production edition
     workflow = (config.ROOT / ".github/workflows/test.yml").read_text(encoding="utf-8")
+    workflow = workflow.replace("secrets.GEMINI_API_KEY", "")  # content key, cannot publish
     for word in ("secrets.", "git push", "contents: write", "gh release"):
         assert word not in workflow

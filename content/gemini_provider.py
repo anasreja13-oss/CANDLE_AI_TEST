@@ -1,0 +1,87 @@
+"""Riddles and knowledge questions from the Gemini API (free-tier models), with the bank as fallback.
+
+Each question is answered a second time by the model without seeing the proposed answer; disagreements and
+questions it marks as doubtful are dropped. That lowers the error rate but is NOT a fact check.
+"""
+import json
+import random
+
+import requests
+
+URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
+KINDS = {"riddle": "ألغاز ذكاء (منطق، تفكير جانبي، ألغاز لغوية)",
+         "quiz": "أسئلة معلومات عامة في مجالات مختلفة (جغرافيا، تاريخ، علوم، فضاء، طبيعة، اختراعات، أدب)"}
+
+
+class Gemini:
+    def __init__(self, key, models, log, avoid=(), session=requests, batch=12):
+        self.key, self.models, self.log = key, models, log
+        self.avoid, self.session, self.batch = list(avoid)[-80:], session, batch
+        self.pool = {}
+
+    def _ask(self, prompt):
+        for model in self.models:
+            try:
+                response = self.session.post(
+                    URL.format(model), headers={"x-goog-api-key": self.key}, timeout=90,
+                    json={"contents": [{"parts": [{"text": prompt}]}],
+                          "generationConfig": {"responseMimeType": "application/json"}})
+                if response.status_code != 200:
+                    self.log.warning("Gemini %s: HTTP %s", model, response.status_code)
+                    continue
+                parts = response.json()["candidates"][0]["content"]["parts"]
+                return json.loads("".join(p.get("text", "") for p in parts if not p.get("thought")))
+            except (requests.RequestException, KeyError, IndexError, TypeError, ValueError) as exc:
+                self.log.warning("Gemini %s: %s", model, type(exc).__name__)
+        return None
+
+    def _fetch(self, kind):
+        data = self._ask(
+            f"اكتب {self.batch} من {KINDS[kind]} بالعربية الفصحى، متنوعة جداً في الموضوع وطريقة الصياغة. "
+            "لكل سؤال إجابة واحدة قطعية لا تتغير مع الزمن، وإجابتان خاطئتان معقولتان. "
+            "الصعوبة level من 1 (سهل) إلى 5 (خبير)، ووزعها على المستويات الخمسة. "
+            "السؤال أقل من 110 حروف، وكل إجابة أقل من 30 حرفاً. explanation جملة قصيرة أقل من 80 حرفاً. "
+            "تجنب هذه الأسئلة السابقة: " + json.dumps(self.avoid, ensure_ascii=False) +
+            ' أعد JSON فقط: [{"question":"","answer":"","wrong":["",""],"level":1,"explanation":""}]')
+        rows = []
+        for row in data if isinstance(data, list) else []:
+            try:
+                q, a, wrong = row["question"].strip(), row["answer"].strip(), [w.strip() for w in row["wrong"]]
+                level = int(row["level"])
+                why = str(row.get("explanation", "")).strip()[:90]
+            except (KeyError, TypeError, ValueError, AttributeError):
+                continue
+            if q and a and len(q) <= 120 and len(wrong) == 2 and len({a, *wrong}) == 3 and all(
+                    0 < len(o) <= 45 for o in (a, *wrong)) and 1 <= level <= 5 and q not in self.avoid:
+                options = [a, *wrong]
+                random.shuffle(options)
+                rows.append({"question": q, "answer": a, "options": options, "level": level, "explanation": why})
+        return self._verified(rows)
+
+    def _verified(self, rows):
+        if not rows:
+            return []
+        blind = [{"i": i, "question": r["question"], "options": r["options"]} for i, r in enumerate(rows)]
+        data = self._ask("أنت مدقق صارم. أجب عن كل سؤال مستقلاً. ضع ok=false إذا كان غامضاً أو له أكثر من إجابة "
+                         'أو لست متأكداً. أعد JSON فقط: [{"i":0,"answer":"نص الخيار","ok":true}] '
+                         + json.dumps(blind, ensure_ascii=False))
+        good = set()
+        for check in data if isinstance(data, list) else []:
+            if isinstance(check, dict) and check.get("ok") is True and isinstance(check.get("i"), int) \
+                    and 0 <= check["i"] < len(rows) and check.get("answer") == rows[check["i"]]["answer"]:
+                good.add(check["i"])
+        return [rows[i] for i in sorted(good)]
+
+    def challenge(self, kind, level):
+        """The unused verified question closest to the wanted level, or None."""
+        if kind not in KINDS:
+            return None
+        if kind not in self.pool:
+            self.pool[kind] = self._fetch(kind)
+            self.log.info("Gemini: %d سؤال مقبول من نوع %s", len(self.pool[kind]), kind)
+        if not self.pool[kind]:
+            return None
+        row = min(self.pool[kind], key=lambda r: abs(r["level"] - level))
+        self.pool[kind].remove(row)
+        return {"question": row["question"], "items": [], "answer": row["answer"], "options": row["options"],
+                "explanation": row["explanation"], "data": {"source": "gemini"}, "level": row["level"]}

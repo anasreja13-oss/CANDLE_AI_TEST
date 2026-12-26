@@ -29,7 +29,14 @@ STYLE = {
 }
 
 
-def build_scenes(kind, challenges, fmt, think_seconds):
+OPTIONS_FROM_LEVEL = 4
+
+
+def shows_options(challenge, threshold=OPTIONS_FROM_LEVEL):
+    return bool(challenge["level"]) and challenge["level"] >= threshold
+
+
+def build_scenes(kind, challenges, fmt, think_seconds, options_from=OPTIONS_FROM_LEVEL):
     style = STYLE[kind]
     rng = random.Random(challenges[0]["fingerprint"])
     total = len(challenges)
@@ -41,12 +48,16 @@ def build_scenes(kind, challenges, fmt, think_seconds):
         spoken = ch["question"]
         if ch["type"] == "numbers":
             spoken += " " + "، ".join(ch["items"][:-1])
-        if ch["type"] not in ("numbers", "faces", "diff") or (ch["type"] == "numbers" and fmt == "long"):
+        ch["show_options"] = shows_options(ch, options_from)
+        if ch["type"] == "odd_one" and not ch["show_options"]:
+            ch["items"] = list(ch["options"])  # the words themselves are the puzzle
+            spoken += " " + "، ".join(ch["items"]) + "."
+        elif ch["show_options"] and ch["type"] not in ("faces", "diff"):
             spoken += " الخيارات: " + "، ".join(ch["options"]) + "."
         common = {"challenge": ch, "number": number, "total": total}
         scenes.append({"kind": "question", "narration": spoken, **common})
         scenes.append({"kind": "countdown", "narration": "", "seconds": think_seconds, **common})
-        reveal = f"{style['reveal']}: {ch['answer']}."
+        reveal = f"{STYLE[ch['type']]['reveal']}: {ch['answer']}."
         if ch["explanation"]:
             reveal += f" {ch['explanation']}."
         scenes.append({"kind": "reveal", "narration": reveal, **common})
@@ -62,8 +73,11 @@ def intro_request(kind, challenges):
     if len(challenges) > 1:
         hook += f" معك {len(challenges)} أسئلة."
     level = challenges[0]["level"]
-    return {"template": template, "title": STYLE[kind]["name"], "hook": hook,
-            "rules": TEMPLATES[template]["rules"],
+    mixed = len({c["type"] for c in challenges}) > 1
+    if mixed:
+        hook = f"{len(challenges)} تحديات مختلفة، فهل أنت مستعد؟"
+    return {"template": template, "title": "تحدي شمعة المنوع" if mixed else STYLE[kind]["name"], "hook": hook,
+            "rules": "أجب قبل انتهاء الوقت" if mixed else TEMPLATES[template]["rules"],
             "level": LEVEL_NAMES[level - 1] if level and len(challenges) == 1 else None,
             "seed": challenges[0]["fingerprint"]}
 
@@ -71,6 +85,8 @@ def intro_request(kind, challenges):
 def build_metadata(kind, challenges, fmt, day):
     style = STYLE[kind]
     first = challenges[0]
+    if len({c["type"] for c in challenges}) > 1:
+        style = {**style, "name": "تحدي شمعة المنوع", "cta": "كم إجابة صحيحة حققت؟ شاركنا نتيجتك"}
     if len(challenges) > 1:
         title = f"{style['name']}: {len(challenges)} أسئلة، كم ستحقق؟ | {day}"
     elif kind == "numbers":

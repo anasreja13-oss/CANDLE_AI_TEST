@@ -47,10 +47,13 @@ def math_challenge(rng, level):
     signs = [rng.choice("+-") for _ in numbers[1:]]
     total = numbers[0]
     text = str(numbers[0])
-    for sign, n in zip(signs, numbers[1:]):
-        total += n if sign == "+" else -n
-        text += f" {sign} {n}"
-    wrong = [str(total + rng.randint(1, 3)), str(total - rng.randint(1, 3))]
+    for i, n in enumerate(numbers[1:]):
+        if signs[i] == "-" and total < n:  # negative results render badly in right-to-left text
+            signs[i] = "+"
+        total += n if signs[i] == "+" else -n
+        text += f" {signs[i]} {n}"
+    down = rng.randint(1, 3)
+    wrong = [str(total + rng.randint(1, 3)), str(total - down if total >= down else total + 3 + down)]
     return _pack(rng, "احسب ذهنياً قبل انتهاء الوقت", str(total), wrong, "",
                  {"numbers": numbers, "signs": signs, "expression": text})
 

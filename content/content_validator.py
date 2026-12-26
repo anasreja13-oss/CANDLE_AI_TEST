@@ -34,6 +34,8 @@ def validate(challenge, bank):
     data = challenge["data"]
     if kind in BUILDERS:
         problems += check(challenge)
+    elif data.get("source") == "gemini":
+        pass  # structure checked above; second-pass agreement was required by the provider
     elif kind == "numbers":
         if sequence_predictions(data["sequence"]) != {int(answer)}:
             problems.append("sequence answer is wrong or ambiguous")

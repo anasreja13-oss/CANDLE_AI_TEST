@@ -66,14 +66,15 @@ def layer(scene, kind, width, height):
         y = int(height * (.635 if tall else .45))
     y = min(y, int(height * (0.80 if tall else 0.92)) - len(ch["options"]) * int(option_h * 1.18))
     reveal = scene["kind"] == "reveal"
-    for letter, option in zip(LETTERS, ch["options"]):
+    shown = ch["options"] if ch.get("show_options", True) else ([ch["answer"]] if reveal else [])
+    for letter, option in zip(LETTERS, shown):
         right = option == ch["answer"]
         fill = GREEN + (255,) if reveal and right else (255, 255, 255, 70 if reveal else 232)
         ink = WHITE if reveal else DARK
         left = cx - option_w // 2
         draw.rounded_rectangle([left, y, left + option_w, y + option_h], option_h // 3, fill=fill,
                                outline=accent if not reveal else None, width=4)
-        label = f"{letter})  {option}"  # letters are read right to left
+        label = f"{letter})  {option}" if ch.get("show_options", True) else option
         fnt = font(int(option_h * .48))
         draw.text((cx, y + option_h / 2), label, font=fnt, fill=ink, anchor="mm", direction="rtl")
         y += int(option_h * 1.18)

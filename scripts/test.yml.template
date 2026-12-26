@@ -24,7 +24,9 @@ jobs:
       - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng libraqm0
       - run: pip install -r requirements.txt
       - run: pytest -q
-      - run: python run_test.py --template "${{ inputs.template }}" --format "${{ inputs.format }}"
+      - env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: python run_test.py --template "${{ inputs.template }}" --format "${{ inputs.format }}"
       - if: always()
         run: cat output/report.md >> "$GITHUB_STEP_SUMMARY" || true
       - if: always()

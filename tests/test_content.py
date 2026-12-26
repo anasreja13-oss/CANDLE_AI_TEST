@@ -77,3 +77,20 @@ def test_rotation_reaches_all_templates(settings):
     used = {TEMPLATE_OF[idea_generator.generate(settings, f"2027-01-{d:02}", set(), set(), fmt="short")[1]]
             for d in range(1, 6)}
     assert used == set(TEMPLATES)
+
+
+def test_long_video_mixes_kinds(settings):
+    for kind in (None, "observation"):
+        _, _, picked = idea_generator.generate(settings, "2027-01-02", set(), set(), fmt="long", kind=kind)
+        kinds = [c["type"] for c in picked]
+        assert all(a != b for a, b in zip(kinds, kinds[1:])), kinds
+        assert len(set(kinds)) >= (5 if kind is None else 2)
+
+
+def test_options_only_for_very_hard():
+    bank = cm.load_bank()
+    for level, shown in ((1, False), (3, False), (4, True), (5, True)):
+        challenge = cm.build("math", random.Random(1), bank, level=level)
+        challenge["fingerprint"] = "x"
+        spoken = script_generator.build_scenes("math", [challenge], "short", 6)[0]["narration"]
+        assert challenge["show_options"] is shown and ("الخيارات" in spoken) is shown

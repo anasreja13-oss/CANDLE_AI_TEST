@@ -23,12 +23,17 @@ def main(argv=None):
     out.mkdir(parents=True, exist_ok=True)
     db = Database(out / "test.sqlite3")
     lines, failed = ["# تقرير تشغيل TEST", ""], 0
-    for name in (TEMPLATES if args.template == "all" else [args.template]):
+    if args.template == "all":
+        # a long "all" run is one mixed video, not five long ones
+        names = [None] if args.format == "long" else list(TEMPLATES)
+    else:
+        names = [args.template]
+    for name in names:
         try:
-            r = pipeline.produce(settings, db, f"{name}-{args.format}", date.today().isoformat(), out, log,
+            r = pipeline.produce(settings, db, f"{name or 'mixed'}-{args.format}", date.today().isoformat(), out, log,
                                  args.format, name)
             c = r["checks"]
-            lines.append(f"- {name}: نجح | {r['title']} | {r['type']} | {c['seconds']}ث "
+            lines.append(f"- {name or 'mixed'}: نجح | أسئلة Gemini: {r['ai_questions']} | {r['title']} | {r['type']} | {c['seconds']}ث "
                          f"(مقدمة {c['intro_seconds']}ث) | جودة {c['quality']} | صوت {r['voice_engine']} | لم يُنشر")
         except Exception as exc:
             failed += 1

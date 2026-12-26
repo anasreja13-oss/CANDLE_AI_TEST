@@ -8,6 +8,8 @@
   "long": {"questions": 10, "think_seconds": 8, "width": 1920, "height": 1080, "max_seconds": 900},
   "intro": {"enabled": true, "duration_seconds": 6, "style": "auto"},
   "min_quality_score": 80,
+  "gemini": {"enabled": true, "models": ["gemini-3.5-flash-lite", "gemini-3.8-flash"]},
+  "options_from_level": 4,
   "export": {"fps": 24, "crf": 21, "preset": "veryfast", "audio_bitrate": "160k"},
   "voice": {"name": "ar-SA-HamedNeural", "rate": "+0%", "pitch": "+0Hz", "retries": 3, "offline_voice": "ar", "offline_speed": 140},
   "allow_offline_voice_publish": false,

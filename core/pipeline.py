@@ -1,11 +1,13 @@
 """The production line shared by both editions. It never publishes anything."""
 import json
+import os
 import shutil
 from pathlib import Path
 
 from audio import audio_manager, synth
 from audio.tts_engine import Narrator
 from content import idea_generator, script_generator
+from content.gemini_provider import Gemini
 from core import quality
 from database.database import dump_json
 from intro_generator import challenge_intro_generator
@@ -30,10 +32,17 @@ def produce(settings, db, run_id, day, out_dir, log, fmt=None, kind=None, seed=N
     if shutil.disk_usage(out).free < 1_500_000_000:
         raise RuntimeError("مساحة التخزين غير كافية")
     seen, used_ids = db.seen()
-    fmt, kind, challenges = idea_generator.generate(settings, day, seen, used_ids, fmt, kind, seed)
+    key, ai = os.environ.get("GEMINI_API_KEY", "").strip(), None
+    if key and settings["gemini"]["enabled"]:
+        previous = [r[0] for r in db.conn.execute("SELECT question FROM challenges ORDER BY created_at")]
+        ai = Gemini(key, settings["gemini"]["models"], log, previous).challenge
+    else:
+        log.warning("GEMINI_API_KEY غير موجود: الأسئلة من البنك المحلي")
+    fmt, kind, challenges = idea_generator.generate(settings, day, seen, used_ids, fmt, kind, seed, ai)
     log.info("الفكرة: %s / %s (%d سؤال)", kind, fmt, len(challenges))
     block = settings[fmt]
-    scenes = script_generator.build_scenes(kind, challenges, fmt, block["think_seconds"])
+    scenes = script_generator.build_scenes(kind, challenges, fmt, block["think_seconds"],
+                                           settings["options_from_level"])
     meta = script_generator.build_metadata(kind, challenges, fmt, day)
     narrator = Narrator(settings["voice"], log)
     intro = None
@@ -95,5 +104,6 @@ def produce(settings, db, run_id, day, out_dir, log, fmt=None, kind=None, seed=N
     log.info("اكتمل الإنتاج: %s", report)
     return {"run_id": run_id, "day": day, "format": fmt, "type": kind,
             "template": challenges[0]["template"], "title": meta["title"], "voice_engine": engine,
+            "ai_questions": sum(c["data"].get("source") == "gemini" for c in challenges),
             "video": str(video_path), "thumbnail": str(thumb), "script": str(script_path),
             "metadata": meta, "checks": report}
