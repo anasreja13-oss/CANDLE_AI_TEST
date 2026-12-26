@@ -1,0 +1,92 @@
+"""Turns challenges into scenes and YouTube metadata."""
+import random
+
+from .templates import LEVEL_NAMES, TEMPLATE_OF, TEMPLATES
+
+STYLE = {
+    "numbers": {"name": "تحدي الأرقام", "hook": ["هل عقلك أسرع من الآلة؟", "لغز أرقام لا يحله المتسرعون!"],
+                "reveal": "العدد الصحيح هو", "cta": "اكتب في التعليقات: كم ثانية احتجت؟"},
+    "riddle": {"name": "لغز الشمعة", "hook": ["أشعل شمعة تفكيرك!", "لغز قديم، فهل تعرف حله؟"],
+               "reveal": "الحل هو", "cta": "اكتب لغزاً تتحدى به الآخرين في التعليقات"},
+    "quiz": {"name": "سؤال الأذكياء", "hook": ["اختبر معلوماتك الآن!", "سؤال يكشف قوة ثقافتك!"],
+             "reveal": "الإجابة الصحيحة هي", "cta": "كم إجابة صحيحة حققت؟ شاركنا نتيجتك"},
+    "odd_one": {"name": "من المختلف؟", "hook": ["واحد فقط لا ينتمي إلى المجموعة!", "دقق جيداً، هناك دخيل!"],
+                "reveal": "المختلف هو", "cta": "هل اكتشفته قبل انتهاء الوقت؟ أخبرنا"},
+    "cipher": {"name": "شفرة الآلة", "hook": ["تحدي الذكاء الاصطناعي: فك الشفرة!", "الآلة أخفت كلمة، فهل تكشفها؟"],
+               "reveal": "الكلمة السرية هي", "cta": "اكتب كلمة مشفرة بالطريقة نفسها في التعليقات"},
+    "stroop": {"name": "تحدي التركيز", "hook": ["عينك تقرأ وعقلك يتلعثم!", "هل تستطيع تجاهل الكلمة؟"],
+           "reveal": "اللون الصحيح هو", "cta": "هل خدعتك الكلمة؟ أخبرنا"},
+    "math": {"name": "تحدي الحساب السريع", "hook": ["بدون آلة حاسبة!", "سرعة وتركيز فقط!"],
+           "reveal": "الناتج هو", "cta": "اكتب نتيجتك في التعليقات"},
+    "faces": {"name": "قوة الملاحظة", "hook": ["وجه واحد ليس مثل الباقي!", "عين الصقر وحدها تراه!"],
+           "reveal": "الوجه المختلف", "cta": "هل وجدته في الوقت؟ أخبرنا"},
+    "diff": {"name": "ابحث عن الاختلاف", "hook": ["إطاران متشابهان، إلا في خانة واحدة!", "دقق جيداً!"],
+           "reveal": "الاختلاف في الخانة", "cta": "كم ثانية احتجت؟"},
+    "sequence": {"name": "تحدي الذاكرة", "hook": ["احفظ الترتيب جيداً!", "ذاكرتك تحت الاختبار!"],
+           "reveal": "الإجابة هي", "cta": "هل تذكرت؟ شاركنا"},
+    "vanish": {"name": "ماذا اختفى؟", "hook": ["احفظ كل الأشكال!", "شكل واحد سيختفي!"],
+           "reveal": "الذي اختفى هو", "cta": "هل لاحظت؟ شاركنا"},
+}
+
+
+def build_scenes(kind, challenges, fmt, think_seconds):
+    style = STYLE[kind]
+    rng = random.Random(challenges[0]["fingerprint"])
+    total = len(challenges)
+    scenes = []
+    for number, ch in enumerate(challenges, 1):
+        if "memorize" in ch["data"]:
+            scenes.append({"kind": "memorize", "narration": "احفظ ما تراه جيداً.", "seconds": ch["data"]["seconds"],
+                           "challenge": ch, "number": number, "total": total})
+        spoken = ch["question"]
+        if ch["type"] == "numbers":
+            spoken += " " + "، ".join(ch["items"][:-1])
+        if ch["type"] not in ("numbers", "faces", "diff") or (ch["type"] == "numbers" and fmt == "long"):
+            spoken += " الخيارات: " + "، ".join(ch["options"]) + "."
+        common = {"challenge": ch, "number": number, "total": total}
+        scenes.append({"kind": "question", "narration": spoken, **common})
+        scenes.append({"kind": "countdown", "narration": "", "seconds": think_seconds, **common})
+        reveal = f"{style['reveal']}: {ch['answer']}."
+        if ch["explanation"]:
+            reveal += f" {ch['explanation']}."
+        scenes.append({"kind": "reveal", "narration": reveal, **common})
+    closing = style["cta"] + ". ولا تنس الاشتراك في قناة شمعة."
+    scenes.append({"kind": "outro", "title": "شمعة", "text": style["cta"], "narration": closing})
+    return scenes
+
+
+def intro_request(kind, challenges):
+    """What the intro generator needs to know about the episode."""
+    template = TEMPLATE_OF[kind]
+    hook = random.Random(challenges[0]["fingerprint"]).choice(STYLE[kind]["hook"])
+    if len(challenges) > 1:
+        hook += f" معك {len(challenges)} أسئلة."
+    level = challenges[0]["level"]
+    return {"template": template, "title": STYLE[kind]["name"], "hook": hook,
+            "rules": TEMPLATES[template]["rules"],
+            "level": LEVEL_NAMES[level - 1] if level and len(challenges) == 1 else None,
+            "seed": challenges[0]["fingerprint"]}
+
+
+def build_metadata(kind, challenges, fmt, day):
+    style = STYLE[kind]
+    first = challenges[0]
+    if len(challenges) > 1:
+        title = f"{style['name']}: {len(challenges)} أسئلة، كم ستحقق؟ | {day}"
+    elif kind == "numbers":
+        title = f"{style['name']}: {'، '.join(first['items'])} | هل تعرف؟"
+    elif kind == "cipher":
+        title = f"{style['name']}: فك الشفرة {' '.join(first['items'])}"
+    elif kind == "odd_one":
+        title = f"{style['name']} {'، '.join(first['options'])}"
+    elif first["level"]:
+        title = f"{style['name']} | مستوى {LEVEL_NAMES[first['level'] - 1]} | {day}"
+    else:
+        title = f"{style['name']}: {first['question']}"
+    if fmt == "short":
+        title = title[:88] + " #Shorts"
+    description = (f"{style['name']} من قناة شمعة.\n{style['cta']}.\n\n"
+                   "التعليق الصوتي مولّد آلياً.\n\n"
+                   f"#ألغاز #تحدي #ذكاء #شمعة\nرمز الحلقة: SH-{day.replace('-', '')}")
+    tags = ["شمعة", "ألغاز", "تحدي", "أسئلة ذكاء", "معلومات", style["name"], "ذكاء اصطناعي"]
+    return {"title": title[:100].replace("<", "").replace(">", ""), "description": description, "tags": tags}

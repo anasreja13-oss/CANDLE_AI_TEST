@@ -1,0 +1,40 @@
+name: SHAM3A Test
+on:
+  workflow_dispatch:
+    inputs:
+      template:
+        type: choice
+        options: [all, riddles, knowledge, challenges, observation, memory]
+        default: all
+      format:
+        type: choice
+        options: [short, long]
+        default: short
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with: {persist-credentials: false}
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.12", cache: pip}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg espeak-ng libraqm0
+      - run: pip install -r requirements.txt
+      - run: pytest -q
+      - run: python run_test.py --template "${{ inputs.template }}" --format "${{ inputs.format }}"
+      - if: always()
+        run: cat output/report.md >> "$GITHUB_STEP_SUMMARY" || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-videos
+          path: |
+            output/**/video.mp4
+            output/**/thumbnail.jpg
+            output/**/captions.srt
+            output/report.md
+          retention-days: 3
+          if-no-files-found: ignore
