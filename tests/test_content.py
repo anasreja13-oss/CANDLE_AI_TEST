@@ -120,7 +120,14 @@ def test_every_arena_mode():
     for mode in arena.SECONDS:
         challenge = arena.build_topic(random.Random(1), mode, "عنوان")
         scenes = arena.scenes(challenge)
-        assert sum(s["kind"] == "stage" for s in scenes) == 4
+        assert sum(s["kind"] == "stage" for s in scenes) == 4 * arena.PARTS[mode]
+        assert arena.SECONDS[mode] == sorted(arena.SECONDS[mode])
         from video import animated
         for scene in scenes:
             assert animated.draw({**scene, "duration": 5}, 2.0, 640, 360).size == (640, 360)
+
+
+def test_vowelling_cannot_change_words(log):
+    from audio.pronunciation import FIXED, same_letters
+    assert all(same_letters(a, b) for a, b in FIXED.items())
+    assert not same_letters("ركز جيدا", "رَكَضَ")

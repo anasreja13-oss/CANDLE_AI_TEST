@@ -115,7 +115,7 @@ def check(challenge):
     kind, data, answer = challenge["type"], challenge["data"], challenge["answer"]
     if kind == "arena":
         expected = "تم"
-        valid = data["arena"] in SECONDS and len(data["rounds"]) == 4
+        valid = data["arena"] in SECONDS and {r["level"] for r in data["rounds"]} == {0, 1, 2, 3}
     elif kind == "case":
         expected, valid = data["suspects"][data["culprit"]][0], len(data["suspects"]) == 3
     elif kind == "word":

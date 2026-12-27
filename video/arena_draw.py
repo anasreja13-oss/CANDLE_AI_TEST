@@ -96,9 +96,10 @@ def draw(scene, t, width, height):
 def _stage(scene, t, width, height, unit):
     data, i = scene["challenge"]["data"], scene["round"]
     mode, item = data["arena"], data["rounds"][i]
+    level = item["level"]
     cx, cy = width // 2, height // 2
     name, color = [("المستوى السهل", "green"), ("المستوى المتوسط", "orange"), ("المستوى الصعب", "red"),
-                   ("المستوى المستحيل", "purple")][i]
+                   ("المستوى المستحيل", "purple")][level]
     background = STAGE_GREEN if mode == "hold" else WHITE
     img = Image.new("RGB", (width, height), background)
     d = ImageDraw.Draw(img)
@@ -125,23 +126,38 @@ def _stage(scene, t, width, height, unit):
         ImageDraw.Draw(mask).rounded_rectangle([0, 0, max(h, int(w * progress)), h], h // 2, fill=255)
         img.paste(bar, (left, cy - h // 2), mask)
         paste(img, "👻", left + w * progress, cy, unit)
+        rng = random.Random(f"{data['uid']}-distract")
+        for n in range([0, 2, 6, 12][level]):  # moving distractions, more on every level; nothing flashes
+            vx, vy = rng.uniform(.05, .16) * (1 + level * .4), rng.uniform(.04, .12) * (1 + level * .4)
+            x = abs((rng.random() + vx * t) % 2 - 1) * width
+            y = height * .2 + abs((rng.random() + vy * t) % 2 - 1) * height * .6
+            paste(img, "👻😂👀🤯"[n % 4], x, y, int(unit * (.7 + .25 * level)))
     elif mode == "jokes":
         _text(d, item["text"], cx, int(height * .30), int(width * .84), int(unit * .6), INK["dark"])
+        for n in range(level * 3):
+            x = abs((n * .37 + t * (.1 + .03 * n)) % 2 - 1) * width
+            paste(img, "😂👻🤯"[n % 3], x, height * (.62 + .1 * (n % 2)), int(unit * .8))
         paste(img, "😂", cx, height * .72, int(unit * (1 + .15 * math.sin(t * 7))))
     elif mode == "cups":
         _cups(img, d, item, t, scene, width, height, unit)
     elif mode == "count":
         rng = random.Random(f"{data['uid']}-{i}")
-        total, shown = item["answer"], 0
-        for n in range(total):
-            start = n * (scene.get("duration", 1) - 1.2) / total if scene["kind"] == "stage" else 0
+        total, decoys = item["answer"], item["decoys"]
+        balls = [True] * total + [False] * decoys
+        rng.shuffle(balls)
+        counted, window = 0, [1.3, 1.1, .9, .7][level]
+        for n, real in enumerate(balls):
+            start = n * (scene.get("duration", 1) - window - .1) / len(balls) if scene["kind"] == "stage" else 0
             x, y = rng.uniform(.12, .88) * width, rng.uniform(.3, .6) * height
-            if scene["kind"] == "answer" or start <= t < start + 1.1:
-                shown += 1
-                r = unit * .38
-                d.ellipse([x - r, y - r, x + r, y + r], fill=INK["blue"])
-                if scene["kind"] == "answer":
-                    d.text((x, y), str(n + 1), font=font(int(r)), fill=WHITE, anchor="mm")
+            answering = scene["kind"] == "answer"
+            if (answering and real) or (not answering and start <= t < start + window):
+                r = unit * [.42, .38, .33, .28][level]
+                d.ellipse([x - r, y - r, x + r, y + r], fill=INK["blue"] if real else INK["red"])
+                if answering:
+                    counted += 1
+                    d.text((x, y), str(counted), font=font(max(10, int(r))), fill=WHITE, anchor="mm")
+        if decoys:
+            _text(d, "الزرقاء فقط", cx, int(height * .22), int(width * .8), int(unit * .45), INK["blue"])
     else:
         step = max(.1, scene.get("duration", 1)) / len(item["words"])
         k = min(len(item["words"]) - 1, int(t / step))
@@ -154,11 +170,14 @@ def _stage(scene, t, width, height, unit):
 
 
 def _cups(img, d, item, t, scene, width, height, unit):
-    y, slots = height * .55, [width * .78, width * .5, width * .22]  # numbered right to left
+    count = item["cups"]
+    y = height * .55
+    slots = [width * (.86 - .72 * n / (count - 1)) for n in range(count)]  # numbered right to left
+    unit = int(min(unit, width / (count * 2.7)))
     lift_time = 1.2
     span = max(.1, scene.get("duration", 1) - lift_time - .8) / len(item["swaps"])
-    order = [0, 1, 2]  # order[slot] = cup
-    x = [slots[0], slots[1], slots[2]]
+    order = list(range(count))  # order[slot] = cup
+    x = list(slots)
     done = len(item["swaps"]) if scene["kind"] == "answer" else max(0, min(len(item["swaps"]), int((t - lift_time) / span)))
     for a, b in item["swaps"][:done]:
         order[a], order[b] = order[b], order[a]
@@ -170,7 +189,7 @@ def _cups(img, d, item, t, scene, width, height, unit):
         x[order[a]] += (slots[b] - slots[a]) * f
         x[order[b]] += (slots[a] - slots[b]) * f
     ball_cup, lifted = item["start"], scene["kind"] == "answer" or t < lift_time
-    for cup in range(3):
+    for cup in range(count):
         up = unit * 1.6 if lifted and cup == ball_cup else 0
         if up:
             d.ellipse([x[cup] - unit * .4, y + unit * .3, x[cup] + unit * .4, y + unit * 1.1], fill=INK["blue"])

@@ -32,19 +32,23 @@ def produce(settings, db, run_id, day, out_dir, log, fmt=None, kind=None, seed=N
     if shutil.disk_usage(out).free < 1_500_000_000:
         raise RuntimeError("مساحة التخزين غير كافية")
     seen, used_ids = db.seen()
-    key, ai = os.environ.get("GEMINI_API_KEY", "").strip(), None
+    key, ai, gemini = os.environ.get("GEMINI_API_KEY", "").strip(), None, None
     if key and settings["gemini"]["enabled"]:
         previous = [r[0] for r in db.conn.execute("SELECT question FROM challenges ORDER BY created_at")]
-        ai = Gemini(key, settings["gemini"]["models"], log, previous).challenge
+        gemini = Gemini(key, settings["gemini"]["models"], log, previous)
+        ai = gemini.challenge
     else:
         log.warning("GEMINI_API_KEY غير موجود: الأسئلة من البنك المحلي")
     fmt, kind, challenges = idea_generator.generate(settings, day, seen, used_ids, fmt, kind, seed, ai)
     log.info("الفكرة: %s / %s (%d سؤال)", kind, fmt, len(challenges))
+    if kind == "arena":
+        fmt = "long"  # four full levels do not fit a Short
     block = settings[fmt]
     scenes = script_generator.build_scenes(kind, challenges, fmt, block["think_seconds"],
                                            settings["options_from_level"])
     meta = script_generator.build_metadata(kind, challenges, fmt, day)
     narrator = Narrator(settings["voice"], log)
+    narrator.vowel = gemini.vowel if gemini else None
     intro = None
     if settings["intro"]["enabled"] and kind != "arena":  # the arena opens with its own text cards
         request = {**script_generator.intro_request(kind, challenges), "kind": kind, "format": fmt,

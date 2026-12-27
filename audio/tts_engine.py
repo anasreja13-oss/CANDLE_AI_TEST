@@ -5,6 +5,8 @@ import subprocess
 import time
 from pathlib import Path
 
+from .pronunciation import FIXED
+
 
 class TTSError(RuntimeError):
     pass
@@ -32,10 +34,14 @@ class Narrator:
 
     def __init__(self, voice, log, sleep=time.sleep):
         self.voice, self.log, self.sleep = voice, log, sleep
+        self.vowel = None  # optional callable: list of texts -> vowelled texts
 
     def narrate(self, texts, folder):
         folder = Path(folder)
         folder.mkdir(parents=True, exist_ok=True)
+        texts = [FIXED.get(t, t) for t in texts]
+        if self.vowel:
+            texts = self.vowel(texts)
         try:
             return self._all(texts, folder, "edge", self.voice.get("retries", 3)), "edge-tts"
         except TTSError as exc:

@@ -8,6 +8,8 @@ import random
 
 import requests
 
+from audio.pronunciation import MARKS, same_letters
+
 from .arena import RULES, SECONDS, build_topic
 from .story import case_challenge
 
@@ -75,12 +77,24 @@ class Gemini:
                 good.add(check["i"])
         return [rows[i] for i in sorted(good)]
 
+    def vowel(self, texts):
+        """Add vowel marks to the narration; any line whose letters change is kept as it was."""
+        todo = [t for t in texts if t and len(MARKS.findall(t)) < len(t) // 6]
+        if not todo:
+            return texts
+        data = self._ask("شكّل هذه الجمل العربية تشكيلاً كاملاً وصحيحاً نحوياً دون تغيير أي حرف أو كلمة أو ترقيم. "
+                         "أعد JSON فقط: مصفوفة نصوص بنفس العدد والترتيب. " + json.dumps(todo, ensure_ascii=False))
+        if not isinstance(data, list) or len(data) != len(todo):
+            return texts
+        fixed = {a: b for a, b in zip(todo, data) if isinstance(b, str) and same_letters(a, b)}
+        return [fixed.get(t, t) for t in texts]
+
     def arena(self):
         """Gemini picks the mode and writes the title and jokes; the modes themselves are fixed and harmless."""
         mode = random.choice(sorted(SECONDS))
         row = self._ask(
             f"قناة تحديات عائلية عربية. التحدي من نوع: {RULES[mode]}. اكتب عنواناً مشوقاً جديداً أقل من 40 حرفاً "
-            "دون نسب مئوية أو ادعاءات. " + ("واكتب 4 نكت عائلية قصيرة مرتبة من الأضعف للأقوى، كل واحدة أقل من 110 حروف، "
+            "دون نسب مئوية أو ادعاءات. " + ("واكتب 8 نكت عائلية قصيرة مرتبة من الأضعف للأقوى، كل واحدة أقل من 110 حروف، "
             "دون سخرية من أشخاص أو فئات. " if mode == "jokes" else "") + "تجنب العناوين: " +
             json.dumps(self.avoid[-30:], ensure_ascii=False) + ' أعد JSON فقط: {"title":"","jokes":[]}')
         try:
@@ -90,7 +104,7 @@ class Gemini:
             return None
         if not title or len(title) > 45 or title in self.avoid:
             return None
-        if mode == "jokes" and (len(jokes) != 4 or any(not 0 < len(j) <= 130 for j in jokes)):
+        if mode == "jokes" and (len(jokes) != 8 or any(not 0 < len(j) <= 130 for j in jokes)):
             return None
         made = build_topic(random.Random(), mode, title, jokes if mode == "jokes" else None)
         made["data"]["source"] = "gemini"
