@@ -83,7 +83,7 @@ def test_no_question_repeats_inside_a_video(settings):
     for name in TEMPLATES:
         _, _, picked = idea_generator.generate(settings, "2027-01-02", set(), set(), fmt="long", kind=name)
         questions = [c["question"] for c in picked]
-        assert len(set(questions)) == len(questions) >= 3, (name, questions)
+        assert len(set(questions)) == len(questions) >= (1 if name == "challenges" else 3), (name, questions)
         assert {TEMPLATE_OF[c["type"]] for c in picked} == {name}
 
 
@@ -111,5 +111,16 @@ def test_every_kind_builds_a_script(kind):
     challenge = cm.build(kind, random.Random(2), cm.load_bank(), level=4)
     challenge["fingerprint"] = "x"
     scenes = script_generator.build_scenes(kind, [challenge], "short", 6)
-    assert scenes[-1]["kind"] == "outro" and script_generator.intro_request(kind, [challenge])["title"]
+    assert scenes[-1]["kind"] in ("outro", "outro_card") and script_generator.intro_request(kind, [challenge])["title"]
     assert script_generator.build_metadata(kind, [challenge], "short", "2027-01-01")["title"]
+
+
+def test_every_arena_mode():
+    from content import arena
+    for mode in arena.SECONDS:
+        challenge = arena.build_topic(random.Random(1), mode, "عنوان")
+        scenes = arena.scenes(challenge)
+        assert sum(s["kind"] == "stage" for s in scenes) == 4
+        from video import animated
+        for scene in scenes:
+            assert animated.draw({**scene, "duration": 5}, 2.0, 640, 360).size == (640, 360)

@@ -57,7 +57,8 @@ def frames(timeline, kind, width, height, export):
             local = now - scene["start"]
             if scene.get("anim"):
                 frame = animated.draw(scene, local, width, height)
-                ImageDraw.Draw(frame).rectangle([0, height - 10, int(width * now / total), height], fill=accent)
+                if "arena" not in scene["challenge"]["data"]:
+                    ImageDraw.Draw(frame).rectangle([0, height - 10, int(width * now / total), height], fill=accent)
                 yield frame
                 frame_no += 1
                 continue

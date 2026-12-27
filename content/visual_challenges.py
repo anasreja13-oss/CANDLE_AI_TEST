@@ -3,6 +3,7 @@ COLORS = {"أحمر": (230, 57, 70), "أزرق": (46, 120, 230), "أخضر": (40
           "أصفر": (250, 200, 30), "بنفسجي": (150, 80, 200), "برتقالي": (245, 130, 40)}
 from .story import BUILDERS as STORY
 from .story import ILLUSIONS
+from .arena import SECONDS, arena
 
 SHAPES = {"circle": "دائرة", "square": "مربع", "triangle": "مثلث", "star": "نجمة",
           "diamond": "معين", "heart": "قلب"}
@@ -106,13 +107,16 @@ def vanish(rng, level):
 
 
 BUILDERS = {"stroop": stroop, "math": math_challenge, "faces": faces, "diff": diff,
-            "sequence": sequence, "vanish": vanish, **STORY}
+            "sequence": sequence, "vanish": vanish, **STORY, "arena": arena}
 
 
 def check(challenge):
     """Recompute the answer from the data alone."""
     kind, data, answer = challenge["type"], challenge["data"], challenge["answer"]
-    if kind == "case":
+    if kind == "arena":
+        expected = "تم"
+        valid = data["arena"] in SECONDS and len(data["rounds"]) == 4
+    elif kind == "case":
         expected, valid = data["suspects"][data["culprit"]][0], len(data["suspects"]) == 3
     elif kind == "word":
         expected = data["word"]

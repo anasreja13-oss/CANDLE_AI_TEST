@@ -8,6 +8,7 @@ import random
 
 import requests
 
+from .arena import RULES, SECONDS, build_topic
 from .story import case_challenge
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
@@ -74,6 +75,28 @@ class Gemini:
                 good.add(check["i"])
         return [rows[i] for i in sorted(good)]
 
+    def arena(self):
+        """Gemini picks the mode and writes the title and jokes; the modes themselves are fixed and harmless."""
+        mode = random.choice(sorted(SECONDS))
+        row = self._ask(
+            f"قناة تحديات عائلية عربية. التحدي من نوع: {RULES[mode]}. اكتب عنواناً مشوقاً جديداً أقل من 40 حرفاً "
+            "دون نسب مئوية أو ادعاءات. " + ("واكتب 4 نكت عائلية قصيرة مرتبة من الأضعف للأقوى، كل واحدة أقل من 110 حروف، "
+            "دون سخرية من أشخاص أو فئات. " if mode == "jokes" else "") + "تجنب العناوين: " +
+            json.dumps(self.avoid[-30:], ensure_ascii=False) + ' أعد JSON فقط: {"title":"","jokes":[]}')
+        try:
+            title = row["title"].strip()
+            jokes = [j.strip() for j in row.get("jokes") or []]
+        except (KeyError, TypeError, AttributeError):
+            return None
+        if not title or len(title) > 45 or title in self.avoid:
+            return None
+        if mode == "jokes" and (len(jokes) != 4 or any(not 0 < len(j) <= 130 for j in jokes)):
+            return None
+        made = build_topic(random.Random(), mode, title, jokes if mode == "jokes" else None)
+        made["data"]["source"] = "gemini"
+        made["level"] = None
+        return made
+
     def case(self):
         row = self._ask(
             "اكتب لغزاً بوليسياً أصلياً بالعربية الفصحى، مناسباً للعائلة دون عنف. ثلاثة مشتبه بهم، واحد فقط "
@@ -100,6 +123,8 @@ class Gemini:
 
     def challenge(self, kind, level):
         """The unused verified question closest to the wanted level, or None."""
+        if kind == "arena":
+            return self.arena()
         if kind == "case":
             return self.case()
         if kind not in KINDS:

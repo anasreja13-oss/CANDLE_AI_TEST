@@ -46,7 +46,7 @@ def produce(settings, db, run_id, day, out_dir, log, fmt=None, kind=None, seed=N
     meta = script_generator.build_metadata(kind, challenges, fmt, day)
     narrator = Narrator(settings["voice"], log)
     intro = None
-    if settings["intro"]["enabled"]:
+    if settings["intro"]["enabled"] and kind != "arena":  # the arena opens with its own text cards
         request = {**script_generator.intro_request(kind, challenges), "kind": kind, "format": fmt,
                    "width": block["width"], "height": block["height"], "fps": settings["export"]["fps"],
                    "duration_seconds": settings["intro"]["duration_seconds"], "style": settings["intro"]["style"]}
@@ -55,7 +55,7 @@ def produce(settings, db, run_id, day, out_dir, log, fmt=None, kind=None, seed=N
     voices, engine = narrator.narrate([s["narration"] for s in scenes], out / "audio")
     clock = 0.0
     for scene, voice in zip(scenes, voices):
-        if scene["kind"] in ("countdown", "memorize", "illusion"):
+        if scene["kind"] in ("countdown", "memorize", "illusion", "stage"):
             duration = float(scene["seconds"])
             if voice:  # never cut the narration off
                 duration = max(duration, len(audio_manager.decode(voice)) / audio_manager.RATE + 0.5)

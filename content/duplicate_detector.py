@@ -18,6 +18,8 @@ def fingerprint(challenge):
         key = challenge["answer"]
     elif challenge["type"] == "odd_one":
         key = " ".join(sorted(challenge["options"]))
+    elif "arena" in data:
+        key = data["uid"]
     elif "suspects" in data:
         key = data["title"]
     elif "bank_id" in data or ("source" in data and "suspects" not in data):

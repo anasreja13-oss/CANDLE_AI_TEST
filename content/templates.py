@@ -7,12 +7,13 @@ TEMPLATES = {
     "knowledge": {"name": "المعلومات العامة", "audio": "quiz", "rules": "أسئلة تزداد صعوبة",
                   "kinds": ("quiz", "odd_one")},
     "challenges": {"name": "تحديات غريبة وممتعة", "audio": "numbers", "rules": "اتبع التعليمات ولا تبعد عينيك",
-                   "kinds": ("troxler", "blindness", "afterimage"), "long": 3},
+                   "kinds": ("arena",), "long": 1},
     "words": {"name": "خمّن الكلمة", "audio": "odd_one", "rules": "اقرأ التلميح واكتشف الكلمة المخفية",
               "kinds": ("word",)},
 }
 TEMPLATE_OF = {kind: name for name, t in TEMPLATES.items() for kind in t["kinds"]}
+TEMPLATE_OF.update(dict.fromkeys(("troxler", "blindness", "afterimage"), "challenges"))  # kept, not scheduled
 # Formats that may appear more than once in a video, always with a different question.
-REPEATABLE = ("riddle", "quiz", "case", "word")
+REPEATABLE = ("riddle", "quiz", "case", "word", "arena")
 LEVELLED = ("stroop", "math", "faces", "diff", "sequence", "vanish", "word")
 LEVEL_NAMES = ["سهل", "متوسط", "صعب", "صعب جداً", "خبير"]

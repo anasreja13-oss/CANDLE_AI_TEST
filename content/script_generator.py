@@ -1,6 +1,8 @@
 """Turns challenges into scenes and YouTube metadata."""
 import random
 
+from content import arena
+
 from .templates import LEVEL_NAMES, TEMPLATE_OF, TEMPLATES
 
 STYLE = {
@@ -30,6 +32,7 @@ STYLE = {
 
 
 for _kind, _name, _hook, _reveal, _cta in (
+        ("arena", "تحدي شمعة", "هل تستطيع الفوز؟", "انتهى", "تفاحة خضراء أم حمراء؟"),
         ("case", "الألغاز البوليسية", "جريمة وثلاثة مشتبه بهم، واحد منهم يكذب!", "الكاذب هو", "هل كشفته؟ أخبرنا"),
         ("word", "خمّن الكلمة", "حروف مخفية وتلميح واحد!", "الكلمة هي", "كم كلمة عرفت؟"),
         ("troxler", "تحديات غريبة", "سأجعل الأشياء تختفي أمامك!", "ما حدث", "هل نجحت الخدعة معك؟ أخبرنا"),
@@ -56,6 +59,8 @@ def build_scenes(kind, challenges, fmt, think_seconds, options_from=OPTIONS_FROM
                            "challenge": ch, "number": number, "total": total})
         ch["show_options"] = shows_options(ch, options_from)
         common = {"challenge": ch, "number": number, "total": total}
+        if "arena" in ch["data"]:
+            return arena.scenes(ch)  # the arena has its own opening and closing
         reveal = f"{STYLE[ch['type']]['reveal']}: {ch['answer']}. {ch['explanation']}"
         if "illusion" in ch["data"]:
             scenes.append({"kind": "illusion", "narration": ch["question"], "seconds": ch["data"]["seconds"],
