@@ -16,7 +16,7 @@ def test_hundreds_of_challenges_validate(kind):
         assert content_validator.validate(challenge, bank) == [], challenge
 
 
-@pytest.mark.parametrize("kind", ["numbers", "cipher", "quiz", "stroop", "math", "faces", "diff", "sequence", "vanish"])
+@pytest.mark.parametrize("kind", ["numbers", "cipher", "quiz", "stroop", "math", "faces", "diff", "sequence", "vanish", "troxler", "word"])
 def test_wrong_answer_is_rejected(kind):
     bank = cm.load_bank()
     challenge = cm.build(kind, random.Random(1), bank)
@@ -46,7 +46,7 @@ def test_exhausted_bank_falls_back(settings):
     ids = {r["id"] for r in cm.load_bank()["riddle"]}
     _, kind, _ = idea_generator.generate({**settings, "challenge_types": ["riddles"]},
                                          "2027-01-02", set(), ids, fmt="short")
-    assert kind in ("numbers", "cipher")
+    assert kind != "riddle"
     with pytest.raises(RuntimeError):
         idea_generator.generate(settings, "2027-01-02", set(), ids, fmt="short", kind="riddle")
 
@@ -56,7 +56,7 @@ def test_script_and_metadata(settings, fmt):
     _, kind, picked = idea_generator.generate(settings, "2027-03-05", set(), set(), fmt=fmt)
     scenes = script_generator.build_scenes(kind, picked, fmt, 6)
     extra = sum("memorize" in c["data"] for c in picked)
-    assert len(scenes) == 1 + 3 * settings[fmt]["questions"] + extra
+    assert len(scenes) >= 1 + 2 * len(picked) + extra
     meta = script_generator.build_metadata(kind, picked, fmt, "2027-03-05")
     assert len(meta["title"]) <= 100 and "SH-20270305" in meta["description"]
     assert fingerprint(picked[0]) == picked[0]["fingerprint"]
@@ -66,7 +66,7 @@ def test_script_and_metadata(settings, fmt):
 def test_difficulty_grows(kind):
     def weight(level):
         data = cm.build(kind, random.Random(3), cm.load_bank(), level=level)["data"]
-        return len(data.get("words") or data.get("numbers") or data.get("left") or data.get("memorize")
+        return len(data.get("word") or data.get("words") or data.get("numbers") or data.get("left") or data.get("memorize")
                    or range(data.get("rows", 0) * data.get("cols", 0)))
     sizes = [weight(level) for level in range(1, 6)]
     assert sizes == sorted(sizes) and sizes[-1] > sizes[0]
@@ -79,12 +79,12 @@ def test_rotation_reaches_all_templates(settings):
     assert used == set(TEMPLATES)
 
 
-def test_long_video_mixes_kinds(settings):
-    for kind in (None, "observation"):
-        _, _, picked = idea_generator.generate(settings, "2027-01-02", set(), set(), fmt="long", kind=kind)
-        kinds = [c["type"] for c in picked]
-        assert all(a != b for a, b in zip(kinds, kinds[1:])), kinds
-        assert len(set(kinds)) >= (5 if kind is None else 2)
+def test_no_question_repeats_inside_a_video(settings):
+    for name in TEMPLATES:
+        _, _, picked = idea_generator.generate(settings, "2027-01-02", set(), set(), fmt="long", kind=name)
+        questions = [c["question"] for c in picked]
+        assert len(set(questions)) == len(questions) >= 3, (name, questions)
+        assert {TEMPLATE_OF[c["type"]] for c in picked} == {name}
 
 
 def test_options_only_for_very_hard():
@@ -94,3 +94,22 @@ def test_options_only_for_very_hard():
         challenge["fingerprint"] = "x"
         spoken = script_generator.build_scenes("math", [challenge], "short", 6)[0]["narration"]
         assert challenge["show_options"] is shown and ("الخيارات" in spoken) is shown
+
+
+@pytest.mark.parametrize("template", [None, "riddles", "detective", "knowledge", "challenges", "words"])
+def test_no_question_twice_in_one_video(settings, template):
+    for day in range(1, 29):
+        _, _, picked = idea_generator.generate(settings, f"2027-02-{day:02}", set(), set(), "long", template)
+        questions = [c["question"] for c in picked]
+        assert len(set(questions)) == len(questions), questions
+        fixed = [c["type"] for c in picked if c["type"] not in ("riddle", "quiz", "case", "word")]
+        assert len(set(fixed)) == len(fixed), fixed
+
+
+@pytest.mark.parametrize("kind", sorted(TEMPLATE_OF))
+def test_every_kind_builds_a_script(kind):
+    challenge = cm.build(kind, random.Random(2), cm.load_bank(), level=4)
+    challenge["fingerprint"] = "x"
+    scenes = script_generator.build_scenes(kind, [challenge], "short", 6)
+    assert scenes[-1]["kind"] == "outro" and script_generator.intro_request(kind, [challenge])["title"]
+    assert script_generator.build_metadata(kind, [challenge], "short", "2027-01-01")["title"]

@@ -1,6 +1,9 @@
 """Generated formats. Every answer follows from the data, so it can be re-checked."""
 COLORS = {"أحمر": (230, 57, 70), "أزرق": (46, 120, 230), "أخضر": (40, 170, 90),
           "أصفر": (250, 200, 30), "بنفسجي": (150, 80, 200), "برتقالي": (245, 130, 40)}
+from .story import BUILDERS as STORY
+from .story import ILLUSIONS
+
 SHAPES = {"circle": "دائرة", "square": "مربع", "triangle": "مثلث", "star": "نجمة",
           "diamond": "معين", "heart": "قلب"}
 
@@ -103,13 +106,20 @@ def vanish(rng, level):
 
 
 BUILDERS = {"stroop": stroop, "math": math_challenge, "faces": faces, "diff": diff,
-            "sequence": sequence, "vanish": vanish}
+            "sequence": sequence, "vanish": vanish, **STORY}
 
 
 def check(challenge):
     """Recompute the answer from the data alone."""
     kind, data, answer = challenge["type"], challenge["data"], challenge["answer"]
-    if kind == "stroop":
+    if kind == "case":
+        expected, valid = data["suspects"][data["culprit"]][0], len(data["suspects"]) == 3
+    elif kind == "word":
+        expected = data["word"]
+        valid = len(challenge["items"]) == len(expected) and all(i in ("؟", c) for i, c in zip(challenge["items"], expected))
+    elif kind in STORY:
+        expected, valid = ILLUSIONS[kind][1], data["illusion"] == kind
+    elif kind == "stroop":
         expected = data["inks"][data["ask"]]
         valid = all(w != i for w, i in zip(data["words"], data["inks"]))
     elif kind == "math":

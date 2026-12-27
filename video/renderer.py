@@ -5,6 +5,7 @@ import subprocess
 
 from PIL import Image, ImageDraw
 
+from video import animated
 from visual import scene_builder
 from visual.templates import THEMES, WHITE, background, candle, font
 
@@ -54,6 +55,12 @@ def frames(timeline, kind, width, height, export):
         while frame_no < end_frame:
             now = frame_no / fps
             local = now - scene["start"]
+            if scene.get("anim"):
+                frame = animated.draw(scene, local, width, height)
+                ImageDraw.Draw(frame).rectangle([0, height - 10, int(width * now / total), height], fill=accent)
+                yield frame
+                frame_no += 1
+                continue
             frame = base.copy()
             draw = ImageDraw.Draw(frame, "RGBA")
             for x, y, speed, r in sparks:

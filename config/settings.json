@@ -3,7 +3,7 @@
   "language": "ar",
   "video_type": "auto",
   "long_every_n_days": 7,
-  "challenge_types": ["riddles", "knowledge", "challenges", "observation", "memory"],
+  "challenge_types": ["riddles", "detective", "knowledge", "challenges", "words"],
   "short": {"questions": 1, "think_seconds": 6, "width": 1080, "height": 1920, "max_seconds": 180},
   "long": {"questions": 10, "think_seconds": 8, "width": 1920, "height": 1080, "max_seconds": 900},
   "intro": {"enabled": true, "duration_seconds": 6, "style": "auto"},

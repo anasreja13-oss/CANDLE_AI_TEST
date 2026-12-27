@@ -8,6 +8,8 @@ import random
 
 import requests
 
+from .story import case_challenge
+
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 KINDS = {"riddle": "ألغاز ذكاء (منطق، تفكير جانبي، ألغاز لغوية)",
          "quiz": "أسئلة معلومات عامة في مجالات مختلفة (جغرافيا، تاريخ، علوم، فضاء، طبيعة، اختراعات، أدب)"}
@@ -72,8 +74,34 @@ class Gemini:
                 good.add(check["i"])
         return [rows[i] for i in sorted(good)]
 
+    def case(self):
+        row = self._ask(
+            "اكتب لغزاً بوليسياً أصلياً بالعربية الفصحى، مناسباً للعائلة دون عنف. ثلاثة مشتبه بهم، واحد فقط "
+            "تناقض أقواله حقيقة مذكورة صراحة في setup. يجب أن يكفي النص وحده للحل. setup أقل من 100 حرف، "
+            "وكل قول أقل من 55 حرفاً، وexplanation أقل من 70. تجنب هذه: " + json.dumps(self.avoid, ensure_ascii=False) +
+            ' أعد JSON فقط: {"title":"","setup":"","suspects":[{"name":"","statement":""}],"culprit":0,"explanation":""}')
+        try:
+            suspects = [(s["name"].strip(), s["statement"].strip()) for s in row["suspects"]]
+            title, setup, why = row["title"].strip(), row["setup"].strip(), row["explanation"].strip()
+            culprit = int(row["culprit"])
+        except (KeyError, TypeError, ValueError, AttributeError):
+            return None
+        if len(suspects) != 3 or len({n for n, _ in suspects}) != 3 or culprit not in (0, 1, 2) or len(title) > 30 \
+                or len(setup) > 120 or len(why) > 90 or any(len(n) > 30 or len(t) > 70 for n, t in suspects):
+            return None
+        check = self._ask("أنت محقق صارم. حدد الكاذب (رقم 0 أو 1 أو 2). ok=false إن لم يكف النص أو أمكن حلان. "
+                          'أعد JSON فقط: {"culprit":0,"ok":true} ' + json.dumps([setup, suspects], ensure_ascii=False))
+        if not (isinstance(check, dict) and check.get("ok") is True and check.get("culprit") == culprit):
+            return None
+        made = case_challenge(("gemini", title, setup, suspects, culprit, why))
+        made["data"]["source"] = "gemini"
+        made["level"] = None
+        return made
+
     def challenge(self, kind, level):
         """The unused verified question closest to the wanted level, or None."""
+        if kind == "case":
+            return self.case()
         if kind not in KINDS:
             return None
         if kind not in self.pool:

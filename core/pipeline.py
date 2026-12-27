@@ -55,7 +55,7 @@ def produce(settings, db, run_id, day, out_dir, log, fmt=None, kind=None, seed=N
     voices, engine = narrator.narrate([s["narration"] for s in scenes], out / "audio")
     clock = 0.0
     for scene, voice in zip(scenes, voices):
-        if scene["kind"] in ("countdown", "memorize"):
+        if scene["kind"] in ("countdown", "memorize", "illusion"):
             duration = float(scene["seconds"])
             if voice:  # never cut the narration off
                 duration = max(duration, len(audio_manager.decode(voice)) / audio_manager.RATE + 0.5)

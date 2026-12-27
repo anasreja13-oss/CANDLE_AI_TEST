@@ -37,4 +37,4 @@ def test_intro_rejects_bad_input(tmp_path, settings, log):
     with pytest.raises(ValueError):
         intro.generate({}, tmp_path, log, settings["voice"], settings["audio"], settings["export"])
     with pytest.raises(ValueError):
-        intro.choose_style(request("memory", 1, 1, "nope"))
+        intro.choose_style(request("words", 1, 1, "nope"))

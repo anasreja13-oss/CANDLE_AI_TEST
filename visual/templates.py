@@ -18,7 +18,8 @@ THEMES = {
     "cipher": {"top": (4, 6, 12), "bottom": (10, 44, 30), "accent": (60, 255, 140), "pattern": "code"},
 }
 for _new, _old in (("stroop", "numbers"), ("math", "numbers"), ("faces", "odd_one"), ("diff", "odd_one"),
-                   ("sequence", "cipher"), ("vanish", "cipher")):
+                   ("sequence", "cipher"), ("vanish", "cipher"), ("case", "cipher"), ("word", "odd_one"),
+                   ("troxler", "numbers"), ("blindness", "numbers"), ("afterimage", "numbers")):
     THEMES[_new] = THEMES[_old]
 WHITE, DARK, GREEN = (255, 255, 255), (18, 16, 30), (34, 170, 90)
 

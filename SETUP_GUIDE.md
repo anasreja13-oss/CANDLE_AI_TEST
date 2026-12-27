@@ -86,7 +86,7 @@ Actions ← اختر التشغيل ← تظهر النتيجة في Summary، �
 |---|---|
 | video_type | auto أو short أو long |
 | long_every_n_days | في وضع auto: فيديو طويل كل N يوماً (0 = قصير دائماً) |
-| challenge_types | القوالب المفعّلة: riddles, knowledge, challenges, observation, memory |
+| challenge_types | القوالب المفعّلة: riddles, detective, knowledge, challenges, words |
 | intro.duration_seconds / style | مدة المقدمة (5 إلى 10) وأسلوبها (auto أو اسم أسلوب) |
 | min_quality_score | أقل درجة تسمح بالنشر (80) |
 | short / long .questions | عدد الأسئلة، وهو ما يحدد المدة وعدد المشاهد |

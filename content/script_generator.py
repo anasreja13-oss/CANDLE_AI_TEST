@@ -29,6 +29,15 @@ STYLE = {
 }
 
 
+for _kind, _name, _hook, _reveal, _cta in (
+        ("case", "الألغاز البوليسية", "جريمة وثلاثة مشتبه بهم، واحد منهم يكذب!", "الكاذب هو", "هل كشفته؟ أخبرنا"),
+        ("word", "خمّن الكلمة", "حروف مخفية وتلميح واحد!", "الكلمة هي", "كم كلمة عرفت؟"),
+        ("troxler", "تحديات غريبة", "سأجعل الأشياء تختفي أمامك!", "ما حدث", "هل نجحت الخدعة معك؟ أخبرنا"),
+        ("blindness", "تحديات غريبة", "عينك ستخدعك الآن!", "ما حدث", "هل نجحت الخدعة معك؟ أخبرنا"),
+        ("afterimage", "تحديات غريبة", "سترى لوناً غير موجود!", "ما حدث", "هل نجحت الخدعة معك؟ أخبرنا")):
+    STYLE[_kind] = {"name": _name, "hook": [_hook], "reveal": _reveal, "cta": _cta}
+
+
 OPTIONS_FROM_LEVEL = 4
 
 
@@ -45,21 +54,34 @@ def build_scenes(kind, challenges, fmt, think_seconds, options_from=OPTIONS_FROM
         if "memorize" in ch["data"]:
             scenes.append({"kind": "memorize", "narration": "احفظ ما تراه جيداً.", "seconds": ch["data"]["seconds"],
                            "challenge": ch, "number": number, "total": total})
+        ch["show_options"] = shows_options(ch, options_from)
+        common = {"challenge": ch, "number": number, "total": total}
+        reveal = f"{STYLE[ch['type']]['reveal']}: {ch['answer']}. {ch['explanation']}"
+        if "illusion" in ch["data"]:
+            scenes.append({"kind": "illusion", "narration": ch["question"], "seconds": ch["data"]["seconds"],
+                           "anim": True, **common})
+            scenes.append({"kind": "reveal", "narration": f"{ch['answer']}. {ch['explanation']}.", "anim": True, **common})
+            continue
+        if "suspects" in ch["data"]:
+            data = ch["data"]
+            scenes.append({"kind": "case", "narration": f"قضية {data['title']}. {data['setup']}", "anim": True, **common})
+            for i, (name, words) in enumerate(data["suspects"]):
+                scenes.append({"kind": "suspect", "suspect": i, "narration": f"يقول {name}: {words}",
+                               "anim": True, **common})
+            scenes.append({"kind": "question", "narration": "من الكاذب؟", "anim": True, **common})
+            scenes.append({"kind": "countdown", "narration": "", "seconds": think_seconds, "anim": True, **common})
+            scenes.append({"kind": "reveal", "narration": reveal, "anim": True, **common})
+            continue
         spoken = ch["question"]
         if ch["type"] == "numbers":
             spoken += " " + "، ".join(ch["items"][:-1])
-        ch["show_options"] = shows_options(ch, options_from)
         if ch["type"] == "odd_one" and not ch["show_options"]:
             ch["items"] = list(ch["options"])  # the words themselves are the puzzle
             spoken += " " + "، ".join(ch["items"]) + "."
         elif ch["show_options"] and ch["type"] not in ("faces", "diff"):
             spoken += " الخيارات: " + "، ".join(ch["options"]) + "."
-        common = {"challenge": ch, "number": number, "total": total}
         scenes.append({"kind": "question", "narration": spoken, **common})
         scenes.append({"kind": "countdown", "narration": "", "seconds": think_seconds, **common})
-        reveal = f"{STYLE[ch['type']]['reveal']}: {ch['answer']}."
-        if ch["explanation"]:
-            reveal += f" {ch['explanation']}."
         scenes.append({"kind": "reveal", "narration": reveal, **common})
     closing = style["cta"] + ". ولا تنس الاشتراك في قناة شمعة."
     scenes.append({"kind": "outro", "title": "شمعة", "text": style["cta"], "narration": closing})
@@ -76,8 +98,8 @@ def intro_request(kind, challenges):
     mixed = len({c["type"] for c in challenges}) > 1
     if mixed:
         hook = f"{len(challenges)} تحديات مختلفة، فهل أنت مستعد؟"
-    return {"template": template, "title": "تحدي شمعة المنوع" if mixed else STYLE[kind]["name"], "hook": hook,
-            "rules": "أجب قبل انتهاء الوقت" if mixed else TEMPLATES[template]["rules"],
+    return {"template": template, "title": TEMPLATES[template]["name"] if mixed else STYLE[kind]["name"], "hook": hook,
+            "rules": TEMPLATES[template]["rules"],
             "level": LEVEL_NAMES[level - 1] if level and len(challenges) == 1 else None,
             "seed": challenges[0]["fingerprint"]}
 
@@ -86,7 +108,7 @@ def build_metadata(kind, challenges, fmt, day):
     style = STYLE[kind]
     first = challenges[0]
     if len({c["type"] for c in challenges}) > 1:
-        style = {**style, "name": "تحدي شمعة المنوع", "cta": "كم إجابة صحيحة حققت؟ شاركنا نتيجتك"}
+        style = {**style, "name": TEMPLATES[TEMPLATE_OF[kind]]["name"], "cta": "كم إجابة صحيحة حققت؟ شاركنا نتيجتك"}
     if len(challenges) > 1:
         title = f"{style['name']}: {len(challenges)} أسئلة، كم ستحقق؟ | {day}"
     elif kind == "numbers":

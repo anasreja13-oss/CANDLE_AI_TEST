@@ -4,7 +4,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-TYPES = ("riddles", "knowledge", "challenges", "observation", "memory")
+TYPES = ("riddles", "detective", "knowledge", "challenges", "words")
 
 
 class SettingsError(ValueError):
