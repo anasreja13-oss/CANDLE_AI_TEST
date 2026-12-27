@@ -4,7 +4,7 @@ on:
     inputs:
       template:
         type: choice
-        options: [all, riddles, knowledge, challenges, observation, memory]
+        options: [all, riddles, detective, knowledge, challenges, words]
         default: all
       format:
         type: choice
