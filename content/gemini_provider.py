@@ -5,13 +5,14 @@ questions it marks as doubtful are dropped. That lowers the error rate but is NO
 """
 import json
 import random
+import time
 
 import requests
 
 from audio.pronunciation import MARKS, same_letters
 
 from .arena import RULES, SECONDS, build_topic
-from .story import case_challenge
+from .story import WORDS, case_challenge
 
 URL = "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent"
 KINDS = {"riddle": "ألغاز ذكاء (منطق، تفكير جانبي، ألغاز لغوية)",
@@ -19,10 +20,11 @@ KINDS = {"riddle": "ألغاز ذكاء (منطق، تفكير جانبي، أل
 
 
 class Gemini:
-    def __init__(self, key, models, log, avoid=(), session=requests, batch=12):
+    def __init__(self, key, models, log, avoid=(), session=requests, batch=36):
         self.key, self.models, self.log = key, models, log
         self.avoid, self.session, self.batch = list(avoid)[-80:], session, batch
         self.pool = {}
+        self.pause = 30 if session is requests else 0
 
     def _ask(self, prompt):
         for model in self.models:
@@ -31,6 +33,12 @@ class Gemini:
                     URL.format(model), headers={"x-goog-api-key": self.key}, timeout=90,
                     json={"contents": [{"parts": [{"text": prompt}]}],
                           "generationConfig": {"responseMimeType": "application/json"}})
+                if response.status_code == 429:  # free-tier rate limit: wait once, then next model
+                    time.sleep(self.pause)
+                    response = self.session.post(
+                        URL.format(model), headers={"x-goog-api-key": self.key}, timeout=90,
+                        json={"contents": [{"parts": [{"text": prompt}]}],
+                              "generationConfig": {"responseMimeType": "application/json"}})
                 if response.status_code != 200:
                     self.log.warning("Gemini %s: HTTP %s", model, response.status_code)
                     continue
@@ -111,6 +119,36 @@ class Gemini:
         made["level"] = None
         return made
 
+    def word(self):
+        if "word" not in self.pool:
+            data = self._ask("اكتب 36 كلمة عربية شائعة (من 3 إلى 7 حروف، اسم مفرد بلا تشكيل) ولكل منها تلميح ذكي أقل من 60 حرفاً "
+                             "لا يذكر الكلمة. تجنب هذه التلميحات: " + json.dumps(self.avoid, ensure_ascii=False) +
+                             ' أعد JSON فقط: [{"word":"","hint":""}]')
+            rows = data if isinstance(data, list) else []
+            self.pool["word"] = [(r["word"].strip(), r["hint"].strip()) for r in rows if isinstance(r, dict)
+                                 and isinstance(r.get("word"), str) and isinstance(r.get("hint"), str)
+                                 and 3 <= len(r["word"].strip()) <= 7 and r["word"].strip().isalpha()
+                                 and 0 < len(r["hint"].strip()) <= 80 and r["word"].strip() not in r["hint"]]
+        if not self.pool["word"]:
+            return None
+        answer, hint = self.pool["word"].pop()
+        hidden = set(random.sample(range(len(answer)), max(1, len(answer) - 2)))
+        others = random.sample([w for w, _ in WORDS if w != answer], 2)
+        options = [answer, *others]
+        random.shuffle(options)
+        return {"question": f"خمّن الكلمة: {hint}", "items": ["؟" if i in hidden else c for i, c in enumerate(answer)],
+                "answer": answer, "options": options, "explanation": "", "data": {"word": answer, "source": "gemini"},
+                "level": None}
+
+    def direction(self, questions, emoji, colors, effects, sounds):
+        return self._ask(
+            "أنت مخرج فيديو تحديات عربي مشوق. اكتب شيفرة لكل مشهد صغير بالصيغة text|emoji|color|effect|sound. "
+            f"text عبارة قصيرة أقل من 30 حرفاً دون ادعاءات أو نسب، ولا تكشف أي إجابة. emoji واحد من: {emoji} . "
+            f"color من: {', '.join(colors)}. effect من: {', '.join(effects)}. sound من: {', '.join(sounds)}. "
+            f"اكتب للمقدمة 3 مشاهد، ولكل سؤال من الأسئلة التالية وعددها {len(questions)} مشهدين [قبله، بعده] بعبارات متنوعة، "
+            'وللخاتمة مشهدين. أعد JSON فقط: {"intro":[""],"segments":[["",""]],"outro":[""]} ' +
+            json.dumps(questions, ensure_ascii=False))
+
     def case(self):
         row = self._ask(
             "اكتب لغزاً بوليسياً أصلياً بالعربية الفصحى، مناسباً للعائلة دون عنف. ثلاثة مشتبه بهم، واحد فقط "
@@ -139,6 +177,8 @@ class Gemini:
         """The unused verified question closest to the wanted level, or None."""
         if kind == "arena":
             return self.arena()
+        if kind == "word":
+            return self.word()
         if kind == "case":
             return self.case()
         if kind not in KINDS:

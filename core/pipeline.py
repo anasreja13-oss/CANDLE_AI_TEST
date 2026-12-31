@@ -6,7 +6,7 @@ from pathlib import Path
 
 from audio import audio_manager, synth
 from audio.tts_engine import Narrator
-from content import idea_generator, script_generator
+from content import director, idea_generator, script_generator
 from content.gemini_provider import Gemini
 from core import quality
 from database.database import dump_json
@@ -46,6 +46,7 @@ def produce(settings, db, run_id, day, out_dir, log, fmt=None, kind=None, seed=N
     block = settings[fmt]
     scenes = script_generator.build_scenes(kind, challenges, fmt, block["think_seconds"],
                                            settings["options_from_level"])
+    scenes = director.weave(scenes, challenges, director.direct(challenges, gemini))
     meta = script_generator.build_metadata(kind, challenges, fmt, day)
     narrator = Narrator(settings["voice"], log)
     narrator.vowel = gemini.vowel if gemini else None
@@ -74,6 +75,8 @@ def produce(settings, db, run_id, day, out_dir, log, fmt=None, kind=None, seed=N
     total = clock + offset
     if intro and intro["voice_engine"] != "edge-tts":
         engine = intro["voice_engine"]
+    if fmt == "long" and total < block.get("min_seconds", 0):
+        raise RuntimeError(f"الفيديو الطويل {total:.0f}ث أقصر من الحد الأدنى {block['min_seconds']}ث")
     if total > block["max_seconds"]:
         raise RuntimeError(f"المدة {total:.0f}ث تتجاوز الحد؛ قلّل عدد الأسئلة")
     script_path = out / "script.json"

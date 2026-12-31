@@ -147,7 +147,7 @@ def illusion(scene, t, width, height):
 
 
 def draw(scene, t, width, height):
-    if "arena" in scene["challenge"]["data"]:
+    if scene["kind"] == "card" or "arena" in scene["challenge"]["data"]:
         return arena_draw.draw(scene, t, width, height)
     render = detective if "suspects" in scene["challenge"]["data"] else illusion
     return render(scene, t, width, height)

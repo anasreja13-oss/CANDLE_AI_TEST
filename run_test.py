@@ -1,5 +1,6 @@
 """TEST runner: makes real sample videos. It imports no publishing or state code."""
 import argparse
+import subprocess
 import sys
 from datetime import date
 from pathlib import Path
@@ -33,6 +34,13 @@ def main(argv=None):
             r = pipeline.produce(settings, db, f"{name or 'mixed'}-{args.format}", date.today().isoformat(), out, log,
                                  args.format, name)
             c = r["checks"]
+            if r["format"] == "long":  # test downloads only: shrink, so a slow connection can fetch it
+                video = out / f"{name or 'mixed'}-{args.format}" / "video.mp4"
+                small = video.with_name("small.mp4")
+                subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", str(video), "-vf", "scale=640:-2",
+                                "-c:v", "libx264", "-preset", "veryfast", "-crf", "30", "-c:a", "aac",
+                                "-b:a", "64k", str(small)], check=True)
+                small.replace(video)
             lines.append(f"- {name or 'mixed'}: نجح | أسئلة Gemini: {r['ai_questions']} | {r['title']} | {r['type']} | {c['seconds']}ث "
                          f"(مقدمة {c['intro_seconds']}ث) | جودة {c['quality']} | صوت {r['voice_engine']} | لم يُنشر")
         except Exception as exc:

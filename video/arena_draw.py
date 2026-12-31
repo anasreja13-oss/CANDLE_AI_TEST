@@ -58,6 +58,8 @@ def _pop(t):
 
 def draw(scene, t, width, height):
     data, kind = scene["challenge"]["data"], scene["kind"]
+    if kind == "card" and "fx" in scene:
+        return _effect_card(scene, t, width, height)
     unit = min(width, height) // 8
     cx, cy = width // 2, height // 2
     if kind in ("stage", "answer"):
@@ -90,6 +92,29 @@ def draw(scene, t, width, height):
         _text(d, "إذا خسرت اكتب تفاحة حمراء", cx, int(height * .27), int(width * .94), int(unit * .75), INK["red"])
         _text(d, "إذا فزت اكتب تفاحة خضراء", cx, int(height * .50), int(width * .94), int(unit * .75), INK["green"])
         paste(img, "⏬", cx, height * .76 + math.sin(t * 6) * unit * .15, unit)
+    return img
+
+
+def _effect_card(scene, t, width, height):
+    """A director's card: one phrase and one emoji entering with the requested effect."""
+    img = Image.new("RGB", (width, height), WHITE)
+    d = ImageDraw.Draw(img)
+    unit, cx, cy, fx = min(width, height) // 8, width // 2, height // 2, scene["fx"]
+    p = min(1.0, t / .35)
+    ease = 1 - (1 - p) ** 3
+    size = unit
+    if fx == "pop":
+        size = max(12, int(unit * _pop(t)))
+    elif fx == "zoom":
+        size = max(12, int(unit * (.3 + .7 * ease + .03 * t)))
+    x = cx + (int((1 - ease) * width) if fx == "slide" else 0)
+    y = cy - size - (int((1 - ease) * height * .7) if fx == "drop" else 0)
+    if fx == "shake" and t < .6:
+        x += int(math.sin(t * 55) * unit * .35 * (1 - t / .6))
+    _text(d, scene["text"], x, y, int(width * .9), size, INK[scene["color"]])
+    if scene["face"]:
+        bounce = abs(math.sin(t * 4)) * unit * .18
+        paste(img, scene["face"], x, cy + unit * 1.7 - bounce, int(size * 1.7))
     return img
 
 

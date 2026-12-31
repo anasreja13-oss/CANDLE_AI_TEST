@@ -83,7 +83,7 @@ def test_no_question_repeats_inside_a_video(settings):
     for name in TEMPLATES:
         _, _, picked = idea_generator.generate(settings, "2027-01-02", set(), set(), fmt="long", kind=name)
         questions = [c["question"] for c in picked]
-        assert len(set(questions)) == len(questions) >= (1 if name == "challenges" else 3), (name, questions)
+        assert len(set(questions)) == len(questions) == settings["long"]["segments"][name], (name, questions)
         assert {TEMPLATE_OF[c["type"]] for c in picked} == {name}
 
 
@@ -102,7 +102,7 @@ def test_no_question_twice_in_one_video(settings, template):
         _, _, picked = idea_generator.generate(settings, f"2027-02-{day:02}", set(), set(), "long", template)
         questions = [c["question"] for c in picked]
         assert len(set(questions)) == len(questions), questions
-        fixed = [c["type"] for c in picked if c["type"] not in ("riddle", "quiz", "case", "word")]
+        fixed = [c["type"] for c in picked if c["type"] not in ("riddle", "quiz", "case", "word", "arena")]
         assert len(set(fixed)) == len(fixed), fixed
 
 
@@ -131,3 +131,19 @@ def test_vowelling_cannot_change_words(log):
     from audio.pronunciation import FIXED, same_letters
     assert all(same_letters(a, b) for a, b in FIXED.items())
     assert not same_letters("ركز جيدا", "رَكَضَ")
+
+
+def test_director_codes_are_validated(settings):
+    from content import director
+
+    class Fake:
+        def direction(self, questions, *_):
+            return {"intro": ["أهلاً|🔥|red|zoom|intro", "x" * 99], "segments": [["جيد|💣|no|no|no", 5]], "outro": "bad"}
+
+    _, kind, picked = idea_generator.generate(settings, "2027-01-02", set(), set(), "long", "knowledge")
+    plan = director.direct(picked, Fake())
+    assert plan["intro"] == ["أهلاً|🔥|red|zoom|intro"] and plan["outro"] == director.LOCAL["outro"]
+    card = director.parse(plan["segments"][0][0])
+    assert card == {"text": "جيد", "face": None, "color": "dark", "fx": "pop", "sfx": "transition"}
+    scenes = director.weave(script_generator.build_scenes(kind, picked, "long", 10), picked, plan)
+    assert sum(s["kind"] == "card" for s in scenes) == 1 + 2 * len(picked) + len(plan["outro"])

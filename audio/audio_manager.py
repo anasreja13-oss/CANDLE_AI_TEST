@@ -55,7 +55,13 @@ def mix(timeline, kind, assets, settings, out_path):
             clip = decode(scene["voice"])
             add(voice, clip, start + 0.3, levels["voice_volume"])
             gain[a + int(0.2 * RATE):min(b, a + int(0.4 * RATE) + len(clip))] = levels["music_ducked_volume"]
-        if scene["kind"] == "intro":
+        if scene["kind"] == "card":
+            sfx(scene.get("sfx", "transition"), start, 0.6)
+        elif scene["kind"] == "stage":
+            sfx("transition", start)
+        elif scene["kind"] == "answer":
+            sfx("correct", start)
+        elif scene["kind"] == "intro":
             sfx("intro", start)
         elif scene["kind"] == "memorize":
             sfx("transition", start)

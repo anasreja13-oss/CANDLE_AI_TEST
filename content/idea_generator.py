@@ -58,8 +58,13 @@ def generate(settings, day, seen, used_ids, fmt=None, kind=None, seed=None, ai=N
             except RuntimeError:
                 continue
         raise RuntimeError("لا توجد أسئلة جديدة كافية في أي قالب")
-    if count > 1 and kind in TEMPLATES:
-        count = min(count, TEMPLATES[kind].get("long", count))
+    wants = kind or kind_order(settings, day)[0]
+    if count == 1 and wants in ("challenges", "arena"):  # four full levels never fit a Short
+        fmt, kind = "long", kind or "challenges"
+        count = settings[fmt]["questions"]
+    if count > 1:
+        name = kind if kind in TEMPLATES else TEMPLATE_OF.get(kind)
+        count = settings[fmt].get("segments", {}).get(name, count)
     slots = plan(settings, day, kind, count)
     picked, prints, ids = [], set(seen), set(used_ids)
     mixed = count > 1 and (not kind or kind in TEMPLATES)
@@ -81,6 +86,7 @@ def generate(settings, day, seen, used_ids, fmt=None, kind=None, seed=None, ai=N
                         break
                 mark = fingerprint(made)
                 if (mark in prints or made["question"] in {c["question"] for c in picked}
+                        or made["data"].get("arena") in {c["data"].get("arena") for c in picked} - {None}
                         or content_validator.validate(made, bank)):
                     if "bank_id" in made["data"]:
                         ids.add(made["data"]["bank_id"])

@@ -7,7 +7,7 @@ TEMPLATES = {
     "knowledge": {"name": "المعلومات العامة", "audio": "quiz", "rules": "أسئلة تزداد صعوبة",
                   "kinds": ("quiz", "odd_one")},
     "challenges": {"name": "تحديات غريبة وممتعة", "audio": "numbers", "rules": "اتبع التعليمات ولا تبعد عينيك",
-                   "kinds": ("arena",), "long": 1},
+                   "kinds": ("arena",)},
     "words": {"name": "خمّن الكلمة", "audio": "odd_one", "rules": "اقرأ التلميح واكتشف الكلمة المخفية",
               "kinds": ("word",)},
 }
